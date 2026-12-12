@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Social Media Planner</title>
+<meta name="claude:search" content="A social media planner with a monthly content calendar. Add posts with caption, platform, date, time and status, then see them on the calendar and in an upcoming list. Clean blue and white layout, works on phones. Similar to a simple Buffer or Notion content calendar.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f2f5fa;--card:#fff;--ink:#17203a;--mute:#66708a;--line:#dde3ee;--acc:#2f55d4;--accink:#fff;--sel:#e6ecfd}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12172a;--card:#1b2240;--ink:#e8ecf8;--mute:#9aa5c4;--line:#2c3558;--acc:#7b97ff;--accink:#10162e;--sel:#26305c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12172a;--card:#1b2240;--ink:#e8ecf8;--mute:#9aa5c4;--line:#2c3558;--acc:#7b97ff;--accink:#10162e;--sel:#26305c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 14px}
+h2{font-size:16px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 12px}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+button.del{color:#d23c3c}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow{text-align:center;font-size:12px;color:var(--mute);padding-bottom:2px}
+.day{min-height:54px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:3px;text-align:left;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.day.off{visibility:hidden}
+.day.today .n{background:var(--acc);color:var(--accink);border-radius:10px;padding:0 6px}
+.day.sel{background:var(--sel);border-color:var(--acc)}
+.n{font-size:12px;align-self:flex-start}
+.dots{display:flex;flex-wrap:wrap;gap:3px}
+.dot{width:8px;height:8px;border-radius:50%}
+form{display:grid;gap:10px}
+label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.post{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.post:first-of-type{border-top:0}
+.post .b{flex:1;min-width:0}
+.post .t{font-weight:600;overflow-wrap:anywhere}
+.meta{font-size:12.5px;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:10px;padding:0 8px;margin-right:4px}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts button{padding:3px 9px;font-size:13px}
+.empty{color:var(--mute);padding:6px 0}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>Social Media Planner</h1>
+
+<section class="card">
+  <div class="bar">
+    <button id="prev" aria-label="Previous month">&lsaquo;</button>
+    <strong id="mt"></strong>
+    <button id="next" aria-label="Next month">&rsaquo;</button>
+  </div>
+  <div class="grid" id="dows"></div>
+  <div class="grid" id="cal" style="margin-top:4px"></div>
+  <div class="legend" id="legend"></div>
+</section>
+
+<section class="card">
+  <h2 id="ft">New post</h2>
+  <form id="f">
+    <label>Title<input id="title" required maxlength="80" placeholder="e.g. Diwali sale announcement"></label>
+    <label>Caption<textarea id="cap" rows="3" placeholder="Post text, hashtags..."></textarea></label>
+    <div class="row">
+      <label>Platform<select id="plat"></select></label>
+      <label>Status<select id="stat"><option>Idea</option><option>Ready</option><option>Posted</option></select></label>
+    </div>
+    <div class="row">
+      <label>Date<input type="date" id="date" required></label>
+      <label>Time<input type="time" id="time" value="18:00"></label>
+    </div>
+    <div class="acts">
+      <button class="pri" type="submit" id="save">Save post</button>
+      <button type="button" id="cancel" hidden>Cancel</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2 id="lt">Upcoming posts</h2>
+  <div id="list"></div>
+</section>
+</main>
+
+<script>
+var PL={Instagram:'#d6336c',Facebook:'#2f55d4',YouTube:'#e03131',X:'#6b7280',LinkedIn:'#1c7ed6',WhatsApp:'#2f9e44'};
+var KEY='social-planner-posts';
+var posts=[],editId=null,view=new Date(),sel=null;
+view.setDate(1);
+try{var raw=localStorage.getItem(KEY);if(raw)posts=JSON.parse(raw)||[];}catch(e){posts=[];}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(posts));}catch(e){}}
+function $(i){return document.getElementById(i);}
+function pad(n){return n<10?'0'+n:''+n;}
+function ds(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var DW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+$('dows').innerHTML=DW.map(function(d){return '<div class="dow">'+d+'</div>';}).join('');
+$('plat').innerHTML=Object.keys(PL).map(function(p){return '<option>'+p+'</option>';}).join('');
+$('legend').innerHTML=Object.keys(PL).map(function(p){return '<span><i style="background:'+PL[p]+'"></i>'+p+'</span>';}).join('');
+$('date').value=ds(new Date());
+
+function drawCal(){
+  var y=view.getFullYear(),m=view.getMonth();
+  $('mt').textContent=MN[m]+' '+y;
+  var first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=ds(new Date()),h='';
+  for(var i=0;i<first;i++)h+='<div class="day off"></div>';
+  for(var d=1;d<=days;d++){
+    var k=y+'-'+pad(m+1)+'-'+pad(d);
+    var ps=posts.filter(function(p){return p.date===k;});
+    var dots=ps.slice(0,6).map(function(p){return '<span class="dot" style="background:'+PL[p.plat]+'"></span>';}).join('');
+    h+='<button class="day'+(k===today?' today':'')+(k===sel?' sel':'')+'" data-d="'+k+'" aria-label="'+d+' '+MN[m]+', '+ps.length+' posts"><span class="n">'+d+'</span><span class="dots">'+dots+'</span></button>';
+  }
+  $('cal').innerHTML=h;
+}
+function drawList(){
+  var l=posts.slice().sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time);});
+  var title;
+  if(sel){l=l.filter(function(p){return p.date===sel;});title='Posts on '+sel;}
+  else{var t=ds(new Date());l=l.filter(function(p){return p.date>=t&&p.status!=='Posted';}).slice(0,12);title='Upcoming posts';}
+  $('lt').innerHTML=esc(title)+(sel?' <button id="clr" style="float:right;padding:2px 8px;font-size:13px">Show all</button>':'');
+  if(!l.length){$('list').innerHTML='<div class="empty">'+(sel?'No posts on this day. Add one using the form above.':'No posts scheduled yet. Add your first post using the form above.')+'</div>';return;}
+  $('list').innerHTML=l.map(function(p){
+    return '<div class="post"><span class="dot" style="background:'+PL[p.plat]+';margin-top:7px"></span><div class="b"><div class="t">'+esc(p.title)+'</div>'
+    +'<div class="meta"><span class="tag">'+p.plat+'</span><span class="tag">'+p.status+'</span>'+p.date+', '+esc(p.time||'')+'</div>'
+    +(p.cap?'<div class="meta" style="margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere">'+esc(p.cap)+'</div>':'')
+    +'</div><div class="acts"><button data-e="'+p.id+'">Edit</button>'
+    +(p.status!=='Posted'?'<button data-p="'+p.id+'">Posted</button>':'')
+    +'<button class="del" data-x="'+p.id+'">Delete</button></div></div>';
+  }).join('');
+}
+function draw(){drawCal();drawList();}
+function resetForm(){
+  editId=null;$('f').reset();$('date').value=sel||ds(new Date());$('time').value='18:00';
+  $('ft').textContent='New post';$('save').textContent='Save post';$('cancel').hidden=true;
+}
+$('prev').onclick=function(){view.setMonth(view.getMonth()-1);draw();};
+$('next').onclick=function(){view.setMonth(view.getMonth()+1);draw();};
+$('cal').onclick=function(e){
+  var b=e.target.closest('.day');if(!b||!b.dataset.d)return;
+  sel=(sel===b.dataset.d)?null:b.dataset.d;
+  if(sel&&!editId)$('date').value=sel;
+  draw();
+};
+$('f').onsubmit=function(e){
+  e.preventDefault();
+  var p={id:editId||String(Date.now()),title:$('title').value.trim(),cap:$('cap').value,plat:$('plat').value,status:$('stat').value,date:$('date').value,time:$('time').value};
+  if(!p.title||!p.date)return;
+  if(editId){posts=posts.map(function(x){return x.id===editId?p:x;});}else posts.push(p);
+  save();
+  var d=new Date(p.date+'T00:00:00');view=new Date(d.getFullYear(),d.getMonth(),1);
+  resetForm();draw();
+};
+$('cancel').onclick=resetForm;
+$('list').onclick=function(e){
+  var t=e.target;
+  if(t.id==='clr'){sel=null;draw();return;}
+  if(t.dataset.x){posts=posts.filter(function(p){return p.id!==t.dataset.x;});save();draw();}
+  else if(t.dataset.p){posts.forEach(function(p){if(p.id===t.dataset.p)p.status='Posted';});save();draw();}
+  else if(t.dataset.e){
+    var p=posts.filter(function(x){return x.id===t.dataset.e;})[0];if(!p)return;
+    editId=p.id;$('title').value=p.title;$('cap').value=p.cap;$('plat').value=p.plat;$('stat').value=p.status;$('date').value=p.date;$('time').value=p.time;
+    $('ft').textContent='Edit post';$('save').textContent='Save changes';$('cancel').hidden=false;
+    $('f').scrollIntoView({behavior:'smooth'});
+  }
+};
+draw();
+</script>
+</body>
+</html>
